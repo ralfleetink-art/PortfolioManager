@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, Date, ForeignKey, Text
+from sqlalchemy import Column, Integer, String, Float, Date, Text, ForeignKey
 from sqlalchemy.orm import relationship
 
 from database.database import Base
@@ -10,6 +10,7 @@ class Asset(Base):
     id = Column(Integer, primary_key=True)
     symbol = Column(String, unique=True, nullable=False)
     name = Column(String, nullable=False)
+    active = Column(String, nullable=False, default="Ja")
 
 
 class Wallet(Base):
@@ -18,6 +19,7 @@ class Wallet(Base):
     id = Column(Integer, primary_key=True)
     name = Column(String, unique=True, nullable=False)
     description = Column(Text)
+    active = Column(String, nullable=False, default="Ja")
 
 
 class Platform(Base):
@@ -25,36 +27,34 @@ class Platform(Base):
 
     id = Column(Integer, primary_key=True)
     name = Column(String, unique=True, nullable=False)
-    website = Column(String)
-    description = Column(Text)
+    active = Column(String, nullable=False, default="Ja")
 
 
 class Partner(Base):
     __tablename__ = "partners"
 
     id = Column(Integer, primary_key=True)
-    platform_id = Column(Integer, ForeignKey("platforms.id"))
-    name = Column(String, nullable=False)
-    contact = Column(String)
-    description = Column(Text)
-
-    platform = relationship("Platform")
+    name = Column(String, unique=True, nullable=False)
+    active = Column(String, nullable=False, default="Ja")
 
 
 class Product(Base):
     __tablename__ = "products"
 
     id = Column(Integer, primary_key=True)
-    platform_id = Column(Integer, ForeignKey("platforms.id"), nullable=False)
+    name = Column(String, unique=True, nullable=False)
+
     partner_id = Column(Integer, ForeignKey("partners.id"))
+    platform_id = Column(Integer, ForeignKey("platforms.id"))
 
-    name = Column(String, nullable=False)
-    contract_type = Column(String, nullable=False)  # Laufzeit, Zielwert, Offen
-    yield_type = Column(String, nullable=False)     # Festzins, Performance, Staking
+    termination_parameter = Column(String, nullable=False)
+    yield_parameter = Column(String, nullable=False)
+
     description = Column(Text)
+    active = Column(String, nullable=False, default="Ja")
 
-    platform = relationship("Platform")
     partner = relationship("Partner")
+    platform = relationship("Platform")
 
 
 class Investment(Base):
@@ -66,45 +66,36 @@ class Investment(Base):
     product_id = Column(Integer, ForeignKey("products.id"), nullable=False)
     asset_id = Column(Integer, ForeignKey("assets.id"), nullable=False)
 
-    deposit_wallet_id = Column(Integer, ForeignKey("wallets.id"), nullable=False)
-    payout_wallet_id = Column(Integer, ForeignKey("wallets.id"), nullable=False)
-
     start_date = Column(Date, nullable=False)
     end_date = Column(Date)
 
     initial_amount = Column(Float, nullable=False)
-    current_amount = Column(Float, nullable=False)
-
     status = Column(String, nullable=False, default="Aktiv")
-    description = Column(Text)
-    notes = Column(Text)
+    note = Column(Text)
 
     product = relationship("Product")
     asset = relationship("Asset")
-    deposit_wallet = relationship("Wallet", foreign_keys=[deposit_wallet_id])
-    payout_wallet = relationship("Wallet", foreign_keys=[payout_wallet_id])
 
 
-class InvestmentBooking(Base):
-    __tablename__ = "investment_bookings"
+class InvestmentMovement(Base):
+    __tablename__ = "investment_movements"
 
     id = Column(Integer, primary_key=True)
 
     investment_id = Column(Integer, ForeignKey("investments.id"), nullable=False)
+    wallet_movement_id = Column(Integer, ForeignKey("wallet_movements.id"))
+
     date = Column(Date, nullable=False)
-
-    booking_type = Column(String, nullable=False)  # Eröffnung, Gewinn, Abschluss
-    amount = Column(Float, default=0)
-    paid_out = Column(Float, default=0)
-    reinvested = Column(Float, default=0)
-
-    comment = Column(Text)
+    movement_type = Column(String, nullable=False)
+    amount = Column(Float, nullable=False)
+    note = Column(Text)
 
     investment = relationship("Investment")
+    wallet_movement = relationship("WalletMovement")
 
 
-class WalletBooking(Base):
-    __tablename__ = "wallet_bookings"
+class WalletMovement(Base):
+    __tablename__ = "wallet_movements"
 
     id = Column(Integer, primary_key=True)
 
@@ -112,9 +103,9 @@ class WalletBooking(Base):
     asset_id = Column(Integer, ForeignKey("assets.id"), nullable=False)
 
     date = Column(Date, nullable=False)
-    booking_type = Column(String, nullable=False)  # Einzahlung, Auszahlung, Steuer, Privat, Gebühr, Sonstiges
+    movement_type = Column(String, nullable=False)
     amount = Column(Float, nullable=False)
-    comment = Column(Text)
+    note = Column(Text)
 
     wallet = relationship("Wallet")
     asset = relationship("Asset")
