@@ -8,11 +8,31 @@ from services.product_service import (
 )
 
 
-st.title("📦 Produkte")
+st.caption("📦 Produkte")
 
+if "product_message" in st.session_state:
+    st.markdown(
+        f"""
+        <div style="
+            background:#eef7ee;
+            border:1px solid #cfe8cf;
+            padding:8px 10px;
+            margin:6px 0 12px 0;
+            border-radius:4px;
+            font-size:0.9rem;
+        ">
+            ✅ {st.session_state.product_message}
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    del st.session_state.product_message
 
 if "edit_product_id" not in st.session_state:
     st.session_state.edit_product_id = None
+
+if "product_form_version" not in st.session_state:
+    st.session_state.product_form_version = 0
 
 
 def start_edit(product_id):
@@ -21,6 +41,53 @@ def start_edit(product_id):
 
 def cancel_edit():
     st.session_state.edit_product_id = None
+
+
+def reset_form():
+    st.session_state.product_form_version += 1
+
+
+def show_field(label, value):
+    value = value if value else "-"
+    st.markdown(
+        f"""
+        <div style="line-height:1.2; margin:0 0 1px 0; font-size:0.92rem;">
+            <span style="display:inline-block; width:150px; color:#666;">{label}</span>
+            <span>{value}</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def show_record_header(name, status, product_id):
+    st.markdown(
+        f"""
+        <div style="
+            background:#f2f2f2;
+            border:1px solid #d8d8d8;
+            border-radius:4px;
+            padding:6px 10px;
+            margin:10px 0 5px 0;
+            display:flex;
+            align-items:center;
+            justify-content:space-between;
+            font-size:0.95rem;
+        ">
+            <div style="font-weight:600;">{name}</div>
+            <div style="display:flex; gap:18px; align-items:center;">
+                <span>Status: {status}</span>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    _, _, action_col = st.columns([6, 2, 1.5])
+    with action_col:
+        if st.button("✏️ Bearbeiten", key=f"edit_product_{product_id}"):
+            start_edit(product_id)
+            st.rerun()
 
 
 edit_mode = st.session_state.edit_product_id is not None
@@ -32,11 +99,11 @@ if edit_mode and not product:
     st.rerun()
 
 
-st.subheader("Produkt bearbeiten" if edit_mode else "Neues Produkt")
+st.markdown("### Produkt bearbeiten" if edit_mode else "### Produkt anlegen")
 
-with st.form("product_form"):
-    st.markdown("### Allgemein")
+form_key = f"product_form_{st.session_state.product_form_version}"
 
+with st.form(form_key):
     name = st.text_input(
         "Wie heißt das Investment?",
         value=product["name"] if product else "",
@@ -48,8 +115,6 @@ with st.form("product_form"):
         value=product["description"] if product else "",
         placeholder="Optional",
     )
-
-    st.markdown("### Anbieter")
 
     platform_name = st.text_input(
         "Über welche Plattform läuft das Investment?",
@@ -63,12 +128,10 @@ with st.form("product_form"):
         placeholder="z. B. Trader Max",
     )
 
-    st.markdown("### Funktionsweise")
-
     yield_parameter = st.text_input(
         "Wie entstehen die Erträge?",
         value=product["yield_parameter"] if product else "",
-        placeholder="z. B. Performance, Festzins, Staking, Copy Trading",
+        placeholder="z. B. Performance, Festzins, Staking",
     )
 
     termination_parameter = st.text_input(
@@ -89,7 +152,7 @@ with st.form("product_form"):
         active = True
 
     submitted = st.form_submit_button(
-        "Änderungen speichern" if edit_mode else "Produkt speichern"
+        "💾 Änderungen speichern" if edit_mode else "💾 Speichern"
     )
 
     if submitted:
@@ -124,20 +187,22 @@ with st.form("product_form"):
                 )
 
             if success:
-                st.success(message)
+                st.session_state.product_message = message
                 cancel_edit()
+                reset_form()
                 st.rerun()
             else:
                 st.error(message)
 
 if edit_mode:
-    if st.button("Bearbeiten abbrechen"):
+    if st.button("❌ Abbrechen"):
         cancel_edit()
+        reset_form()
         st.rerun()
 
 
 st.divider()
-st.subheader("Vorhandene Produkte")
+st.markdown("### Produktliste")
 
 products = list_products()
 
@@ -145,20 +210,14 @@ if not products:
     st.info("Noch keine Produkte vorhanden.")
 else:
     for item in products:
-        status = "Aktiv" if item["active"] else "Inaktiv"
+        status = "🟢 Aktiv" if item["active"] else "🔴 Inaktiv"
 
-        with st.container(border=True):
-            st.markdown(f"### 📦 {item['name']}")
+        show_record_header(item["name"], status, item["id"])
 
-            st.write(f"**Erträge:** {item['yield_parameter']}")
-            st.write(f"**Ende:** {item['termination_parameter']}")
-            st.write(f"**Plattform:** {item['platform']}")
-            st.write(f"**Partner:** {item['partner'] if item['partner'] else '-'}")
-            st.write(f"**Status:** {status}")
+        show_field("Plattform", item["platform"])
+        show_field("Partner", item["partner"])
+        show_field("Ertragsmodell", item["yield_parameter"])
+        show_field("Investmentende", item["termination_parameter"])
 
-            if item["description"]:
-                st.caption(item["description"])
-
-            if st.button("Bearbeiten", key=f"edit_{item['id']}"):
-                start_edit(item["id"])
-                st.rerun()
+        if item["description"]:
+            show_field("Beschreibung", item["description"])
