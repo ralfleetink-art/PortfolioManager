@@ -1,99 +1,175 @@
+from sqlalchemy.orm import joinedload
+
 from database.database import SessionLocal
-from database.models import Product, Partner, Platform
+from database.models import Partner, Platform, Product
 
 
-def get_or_create_partner(db, name):
-    if not name or not name.strip():
+def _clean(value):
+    if value is None:
         return None
-
-    name = name.strip()
-    partner = db.query(Partner).filter(Partner.name == name).first()
-
-    if partner:
-        return partner
-
-    partner = Partner(name=name)
-    db.add(partner)
-    db.flush()
-    return partner
+    value = value.strip()
+    return value if value else None
 
 
 def get_or_create_platform(db, name):
-    if not name or not name.strip():
+    name = _clean(name)
+    if not name:
         return None
 
-    name = name.strip()
-    platform = db.query(Platform).filter(Platform.name == name).first()
-
+    platform = db.query(Platform).filter_by(name=name).first()
     if platform:
         return platform
 
-    platform = Platform(name=name)
+    platform = Platform(name=name, active=True)
     db.add(platform)
     db.flush()
     return platform
 
 
-def create_product(
-    name,
-    partner_name,
-    platform_name,
-    termination_parameter,
-    yield_parameter,
-    description=None,
-):
+def get_or_create_partner(db, name):
+    name = _clean(name)
+    if not name:
+        return None
+
+    partner = db.query(Partner).filter_by(name=name).first()
+    if partner:
+        return partner
+
+    partner = Partner(name=name, active=True)
+    db.add(partner)
+    db.flush()
+    return partner
+
+
+def create_product(name, platform_name, partner_name, yield_parameter, termination_parameter, description):
     db = SessionLocal()
-
     try:
-        clean_name = name.strip()
+        name = _clean(name)
 
-        existing = db.query(Product).filter(Product.name == clean_name).first()
+        existing = db.query(Product).filter(Product.name == name).first()
         if existing:
             return False, "Ein Produkt mit diesem Namen existiert bereits."
 
-        partner = get_or_create_partner(db, partner_name)
         platform = get_or_create_platform(db, platform_name)
+        partner = get_or_create_partner(db, partner_name)
 
         product = Product(
-            name=clean_name,
-            partner_id=partner.id if partner else None,
+            name=name,
             platform_id=platform.id if platform else None,
-            termination_parameter=termination_parameter,
-            yield_parameter=yield_parameter,
-            description=description,
-            active="Ja",
+            partner_id=partner.id if partner else None,
+            yield_parameter=_clean(yield_parameter),
+            termination_parameter=_clean(termination_parameter),
+            description=_clean(description),
+            active=True,
         )
 
         db.add(product)
         db.commit()
-
         return True, "Produkt gespeichert."
 
     except Exception as error:
         db.rollback()
-        return False, f"Fehler beim Speichern: {error}"
+        return False, str(error)
 
     finally:
         db.close()
 
 
+def update_product(product_id, name, platform_name, partner_name, yield_parameter, termination_parameter, description, active):
+    db = SessionLocal()
+    try:
+        product = db.get(Product, product_id)
+
+        if not product:
+            return False, "Produkt wurde nicht gefunden."
+
+        name = _clean(name)
+
+        duplicate = (
+            db.query(Product)
+            .filter(Product.name == name)
+            .filter(Product.id != product_id)
+            .first()
+        )
+
+        if duplicate:
+            return False, "Ein Produkt mit diesem Namen existiert bereits."
+
+        platform = get_or_create_platform(db, platform_name)
+        partner = get_or_create_partner(db, partner_name)
+
+        product.name = name
+        product.platform_id = platform.id if platform else None
+        product.partner_id = partner.id if partner else None
+        product.yield_parameter = _clean(yield_parameter)
+        product.termination_parameter = _clean(termination_parameter)
+        product.description = _clean(description)
+        product.active = active
+
+        db.commit()
+        return True, "Produkt aktualisiert."
+
+    except Exception as error:
+        db.rollback()
+        return False, str(error)
+
+    finally:
+        db.close()
+
+
+def get_product(product_id):
+    db = SessionLocal()
+
+    product = (
+        db.query(Product)
+        .options(joinedload(Product.platform), joinedload(Product.partner))
+        .filter(Product.id == product_id)
+        .first()
+    )
+
+    if not product:
+        db.close()
+        return None
+
+    result = {
+        "id": product.id,
+        "name": product.name,
+        "platform": product.platform.name if product.platform else "",
+        "partner": product.partner.name if product.partner else "",
+        "yield_parameter": product.yield_parameter,
+        "termination_parameter": product.termination_parameter,
+        "description": product.description or "",
+        "active": product.active,
+    }
+
+    db.close()
+    return result
+
+
 def list_products():
     db = SessionLocal()
 
-    products = db.query(Product).order_by(Product.name).all()
+    products = (
+        db.query(Product)
+        .options(joinedload(Product.platform), joinedload(Product.partner))
+        .order_by(Product.name)
+        .all()
+    )
 
     result = []
     for product in products:
-        result.append({
-            "id": product.id,
-            "name": product.name,
-            "partner": product.partner.name if product.partner else "-",
-            "platform": product.platform.name if product.platform else "-",
-            "termination_parameter": product.termination_parameter,
-            "yield_parameter": product.yield_parameter,
-            "description": product.description,
-            "active": product.active,
-        })
+        result.append(
+            {
+                "id": product.id,
+                "name": product.name,
+                "platform": product.platform.name if product.platform else "",
+                "partner": product.partner.name if product.partner else "",
+                "yield_parameter": product.yield_parameter,
+                "termination_parameter": product.termination_parameter,
+                "description": product.description or "",
+                "active": product.active,
+            }
+        )
 
     db.close()
     return result
