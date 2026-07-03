@@ -173,3 +173,28 @@ def list_products():
 
     db.close()
     return result
+
+def list_active_products():
+    db = SessionLocal()
+
+    products = (
+        db.query(Product)
+        .options(joinedload(Product.platform), joinedload(Product.partner))
+        .filter(Product.active == True)
+        .order_by(Product.name)
+        .all()
+    )
+
+    result = []
+    for product in products:
+        result.append(
+            {
+                "id": product.id,
+                "name": product.name,
+                "platform": product.platform.name if product.platform else "",
+                "partner": product.partner.name if product.partner else "",
+            }
+        )
+
+    db.close()
+    return result

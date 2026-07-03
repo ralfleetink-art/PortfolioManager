@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, Date, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, Column, Date, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.orm import relationship
 
 from database.database import Base
@@ -10,16 +10,6 @@ class Asset(Base):
     id = Column(Integer, primary_key=True)
     symbol = Column(String, unique=True, nullable=False)
     name = Column(String, nullable=False)
-    active = Column(Boolean, nullable=False, default=True)
-
-
-class Wallet(Base):
-    __tablename__ = "wallets"
-
-    id = Column(Integer, primary_key=True)
-    name = Column(String, unique=True, nullable=False)
-    wallet_type = Column(String, nullable=False)
-    description = Column(Text)
     active = Column(Boolean, nullable=False, default=True)
 
 
@@ -39,6 +29,24 @@ class Partner(Base):
     active = Column(Boolean, nullable=False, default=True)
 
 
+class Wallet(Base):
+    __tablename__ = "wallets"
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String, unique=True, nullable=False)
+
+    wallet_type = Column(String, nullable=False)
+
+    asset_id = Column(Integer, ForeignKey("assets.id"), nullable=False)
+    platform_id = Column(Integer, ForeignKey("platforms.id"))
+
+    description = Column(Text)
+    active = Column(Boolean, nullable=False, default=True)
+
+    asset = relationship("Asset")
+    platform = relationship("Platform")
+
+
 class Product(Base):
     __tablename__ = "products"
 
@@ -46,7 +54,7 @@ class Product(Base):
     name = Column(String, unique=True, nullable=False)
 
     partner_id = Column(Integer, ForeignKey("partners.id"))
-    platform_id = Column(Integer, ForeignKey("platforms.id"))
+    platform_id = Column(Integer, ForeignKey("platforms.id"), nullable=False)
 
     termination_parameter = Column(String, nullable=False)
     yield_parameter = Column(String, nullable=False)
@@ -67,11 +75,10 @@ class Contract(Base):
     product_id = Column(Integer, ForeignKey("products.id"), nullable=False)
     asset_id = Column(Integer, ForeignKey("assets.id"), nullable=False)
 
-    start_date = Column(Date, nullable=False)
+    start_date = Column(Date)
     end_date = Column(Date)
 
-    initial_amount = Column(Float, nullable=False)
-    status = Column(String, nullable=False, default="Aktiv")
+    status = Column(String, nullable=False, default="Wartend")
     note = Column(Text)
 
     product = relationship("Product")
@@ -83,30 +90,22 @@ class WalletMovement(Base):
 
     id = Column(Integer, primary_key=True)
 
-    wallet_id = Column(Integer, ForeignKey("wallets.id"), nullable=False)
+    from_wallet_id = Column(Integer, ForeignKey("wallets.id"), nullable=False)
+    to_wallet_id = Column(Integer, ForeignKey("wallets.id"), nullable=False)
+
     asset_id = Column(Integer, ForeignKey("assets.id"), nullable=False)
+    contract_id = Column(Integer, ForeignKey("contracts.id"))
 
     date = Column(Date, nullable=False)
     movement_type = Column(String, nullable=False)
-    amount = Column(Float, nullable=False)
+
+    amount = Column(Numeric(20, 8), nullable=False)
+
+    closes_contract = Column(Boolean, nullable=False, default=False)
+
     note = Column(Text)
 
-    wallet = relationship("Wallet")
+    from_wallet = relationship("Wallet", foreign_keys=[from_wallet_id])
+    to_wallet = relationship("Wallet", foreign_keys=[to_wallet_id])
     asset = relationship("Asset")
-
-
-class ContractMovement(Base):
-    __tablename__ = "contract_movements"
-
-    id = Column(Integer, primary_key=True)
-
-    contract_id = Column(Integer, ForeignKey("contracts.id"), nullable=False)
-    wallet_movement_id = Column(Integer, ForeignKey("wallet_movements.id"))
-
-    date = Column(Date, nullable=False)
-    movement_type = Column(String, nullable=False)
-    amount = Column(Float, nullable=False)
-    note = Column(Text)
-
     contract = relationship("Contract")
-    wallet_movement = relationship("WalletMovement")
