@@ -7,7 +7,7 @@
 
 # 1. Zweck
 
-Dieses Dokument hält wichtige fachliche und architektonische Entscheidungen fest.
+Dieses Dokument hält wichtige fachliche, architektonische und UX-bezogene Entscheidungen fest.
 
 Es beschreibt nicht nur, was entschieden wurde, sondern auch warum.
 
@@ -163,9 +163,187 @@ CRUD-Services bleiben einfach. Prozesse wie Investieren orchestrieren mehrere En
 
 ---
 
+## 2.13 Technische und fachliche Entscheidungen trennen
+
+**Entscheidung**
+
+Technische Entscheidungen trifft das System automatisch. Fachliche Entscheidungen trifft der Benutzer.
+
+**Begründung**
+
+Das System kennt viele Informationen bereits oder kann sie eindeutig ableiten. Der Benutzer entscheidet dort, wo mehrere fachlich richtige Alternativen existieren.
+
+**Beispiele für technische Entscheidungen**
+
+- Asset aus Quellwallet ableiten
+- Plattform aus Produkt ableiten
+- Plattform-Wallet bestimmen oder anlegen
+- Contractnummer vergeben
+- WalletMovement erzeugen
+
+**Beispiele für fachliche Entscheidungen**
+
+- Neues Investment anlegen oder bestehendes Investment erhöhen
+- Welches Investment erhöht werden soll
+- Teil- oder Vollauszahlung
+- Zielwallet auswählen
+
+---
+
+## 2.14 Ableitbare Informationen werden nicht abgefragt
+
+**Entscheidung**
+
+Informationen, die eindeutig aus vorhandenen Daten abgeleitet werden können, werden dem Benutzer angezeigt, aber nicht zur Eingabe angeboten.
+
+**Begründung**
+
+Doppelte Eingaben erhöhen die Fehlerwahrscheinlichkeit und verschlechtern die Benutzerführung.
+
+**Beispiele**
+
+- Asset wird aus der Quellwallet übernommen.
+- Plattform wird aus dem Produkt übernommen.
+- Plattform-Wallet wird aus Plattform und Asset bestimmt.
+
+---
+
+## 2.15 UI-Komponenten kapseln Darstellung
+
+**Entscheidung**
+
+Wiederverwendbare Darstellungselemente werden in einer eigenen UI-Schicht umgesetzt.
+
+**Begründung**
+
+HTML, CSS und wiederkehrende Streamlit-Darstellung sollen nicht in einzelnen Seiten wiederholt werden. Änderungen am Erscheinungsbild erfolgen dadurch zentral.
+
+**Beispiele**
+
+- Summary Cards
+- Abschnittsüberschriften
+- Meldungen
+
+---
+
+## 2.16 Streamlit-Seiten enthalten keine Darstellungscodes
+
+**Entscheidung**
+
+Darstellungscode gehört in die UI-Komponenten.
+
+**Begründung**
+
+Streamlit-Seiten konzentrieren sich auf Benutzerführung und Ablauf eines Geschäftsprozesses. Die Darstellung wird durch die UI-Schicht übernommen.
+
+**Verantwortlichkeiten**
+
+- Pages: Benutzerführung
+- UI Components: Darstellung
+- Use Cases: Geschäftslogik
+- Services: CRUD
+- Models: Persistenzmodell
+
+---
+
+## 2.17 Dokumentation ist führend
+
+**Entscheidung**
+
+Vor der Implementierung neuer Geschäftsprozesse werden Fachlichkeit, Benutzerführung und Architektur dokumentiert und abgestimmt.
+
+**Begründung**
+
+Die Dokumentation definiert das gewünschte Verhalten der Anwendung. Der Code setzt diese Entscheidungen um.
+
+**Reihenfolge**
+
+1. Fachlicher Geschäftsprozess
+2. UX
+3. Architektur, falls erforderlich
+4. Implementierung
+5. Test
+6. Git-Commit
+
+---
+
+## 2.18 Buchungsarten eines Investments
+
+Entscheidung
+
+Ein Investment besteht aus einer Folge von Buchungen. Jede Buchung besitzt eine fachliche Buchungsart.
+
+Die zulässigen Buchungsarten sind:
+
+Einzahlung
+Auszahlung
+Reinvestition
+
+Begründung
+
+Die Buchungsart beschreibt den fachlichen Geschäftsvorfall und bildet die Historie eines Investments ab. Dadurch bleibt der Lebenszyklus eines Investments für den Benutzer jederzeit nachvollziehbar.
+
+Einzahlung
+
+Eine Einzahlung erhöht das Investment.
+
+Der Kapitalfluss erfolgt von einer Quellwallet in die Plattform-Wallet des Investments.
+
+Quellwallet
+      │
+      ▼
+Plattform-Wallet
+Auszahlung
+
+Eine Auszahlung reduziert oder beendet ein Investment.
+
+Der Kapitalfluss erfolgt von der Plattform-Wallet in eine Zielwallet.
+
+Plattform-Wallet
+      │
+      ▼
+Zielwallet
+Reinvestition
+
+Eine Reinvestition erhöht ein Investment.
+
+Der Kapitalfluss erfolgt direkt zwischen zwei Plattform-Wallets.
+
+Plattform-Wallet
+      │
+      ▼
+Plattform-Wallet
+
+Der Benutzer entscheidet, ob die Reinvestition
+
+ein neues Investment eröffnet oder
+ein bestehendes Investment erhöht.
+
+---
+
+## 2.19 Ein Investment besteht aus Buchungen
+
+Entscheidung
+
+Ein Investment wird durch seine Buchungen beschrieben.
+
+Begründung
+
+Stammdaten wie Produkt, Asset oder Status beschreiben lediglich den Rahmen eines Investments. Den tatsächlichen Verlauf bilden die Buchungen ab.
+
+Alle Veränderungen eines Investments erfolgen durch neue Buchungen.
+
+Dadurch entsteht eine vollständige und nachvollziehbare Historie.
+
+---
+
+
 # 3. Zusammenfassung
 
 Die Entscheidungen folgen einem gemeinsamen Prinzip:
 
 Der Benutzer beschreibt die Realität.  
 Die Anwendung erzeugt daraus konsistente Daten.
+
+Das System übernimmt technische Entscheidungen.  
+Der Benutzer trifft fachliche Entscheidungen.

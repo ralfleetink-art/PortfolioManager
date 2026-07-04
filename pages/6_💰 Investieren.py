@@ -1,186 +1,177 @@
 import streamlit as st
 
-from services.asset_service import list_active_assets
 from services.contract_service import list_active_contracts
 from services.product_service import list_active_products
-from services.wallet_service import list_active_wallets
+from services.wallet_service import list_wallets
+from ui.cards import show_summary_card
+from ui.messages import show_error, show_info, show_success
+from ui.sections import show_section
 from use_cases.invest import invest
 
 
 st.caption("💰 Investieren")
-st.markdown("#### ➕ Investment anlegen")
+show_section("➕ Investment anlegen")
+
 
 if "invest_form_version" not in st.session_state:
     st.session_state["invest_form_version"] = 0
 
 if st.session_state.pop("invest_saved", False):
-    st.success("Investition wurde gespeichert.")
+    show_success("Investition wurde gespeichert.")
+
+
+def reset_form():
+    st.session_state["invest_form_version"] += 1
+
+
+def list_source_wallets():
+    return [
+        wallet
+        for wallet in list_wallets()
+        if wallet["active"] and wallet["wallet_type"] != "Plattform"
+    ]
+
 
 products = list_active_products()
+wallets = list_source_wallets()
+token = st.session_state["invest_form_version"]
 
 if not products:
-    st.info("Es sind noch keine aktiven Produkte vorhanden.")
-    st.stop()
+    show_info("Es sind noch keine aktiven Produkte vorhanden.")
 
-selected_product = st.selectbox(
-    "In welches Produkt möchtest du investieren?",
-    products,
-    index=None,
-    placeholder="Produkt auswählen",
-    format_func=lambda product: product["name"],
-)
+elif not wallets:
+    show_info("Es ist noch keine aktive Quellwallet vorhanden.")
 
-if selected_product is None:
-    st.stop()
+else:
+    show_section("📦 Auswahl")
 
-st.markdown(
-    f"""
-    <div style="
-        background:#f2f2f2;
-        border:1px solid #d8d8d8;
-        border-radius:4px;
-        padding:10px 12px;
-        margin:10px 0 20px 0;
-        font-size:0.92rem;
-    ">
-        <div style="font-weight:600; font-size:1rem;">
-            {selected_product["name"]}
-        </div>
-        <div style="margin-top:6px;">
-            <strong>Plattform:</strong> {selected_product["platform"] or "-"}
-        </div>
-        <div>
-            <strong>Partner:</strong> {selected_product["partner"] or "-"}
-        </div>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
-
-assets = list_active_assets()
-
-if not assets:
-    st.info("Es sind noch keine aktiven Assets vorhanden.")
-    st.stop()
-
-selected_asset = st.selectbox(
-    "Mit welchem Asset möchtest du investieren?",
-    assets,
-    index=None,
-    placeholder="Asset auswählen",
-    format_func=lambda asset: f'{asset["symbol"]} - {asset["name"]}',
-)
-
-if selected_asset is None:
-    st.stop()
-
-investment_mode = st.radio(
-    "Wo soll investiert werden?",
-    [
-        "Neues Investment",
-        "Bestehendes Investment erhöhen",
-    ],
-)
-
-selected_contract_id = None
-
-if investment_mode == "Bestehendes Investment erhöhen":
-    contracts = list_active_contracts(
-        product_id=selected_product["id"],
-        asset_id=selected_asset["id"],
-    )
-
-    if not contracts:
-        st.info("Für dieses Produkt und Asset existiert noch kein aktives Investment.")
-        st.stop()
-
-    selected_contract = st.selectbox(
-        "Welches Investment möchtest du erhöhen?",
-        contracts,
+    selected_product = st.selectbox(
+        "In welches Produkt möchtest du investieren?",
+        products,
         index=None,
-        placeholder="Investment auswählen",
-        format_func=lambda contract: (
-            f'{contract["number"]} · '
-            f'{contract["product"]} · '
-            f'{contract["asset"]}'
-        ),
+        placeholder="Produkt auswählen",
+        format_func=lambda product: product["name"],
+        key=f"invest_product_{token}",
     )
 
-    if selected_contract is None:
-        st.stop()
-
-    selected_contract_id = selected_contract["id"]
-
-wallets = list_active_wallets(asset_id=selected_asset["id"])
-
-source_wallets = [
-    wallet for wallet in wallets
-    if wallet["wallet_type"] != "Plattform"
-]
-
-if not source_wallets:
-    st.info("Es ist keine aktive Quellwallet für dieses Asset vorhanden.")
-    st.stop()
-
-form_key = f'invest_form_{st.session_state["invest_form_version"]}'
-
-with st.form(form_key):
-    selected_from_wallet = st.selectbox(
+    selected_wallet = st.selectbox(
         "Von welcher Wallet kommt das Kapital?",
-        source_wallets,
+        wallets,
         index=None,
         placeholder="Quellwallet auswählen",
         format_func=lambda wallet: f'{wallet["name"]} · {wallet["asset"]}',
+        key=f"invest_wallet_{token}",
     )
 
-    amount = st.number_input(
-        "Betrag",
-        min_value=0.01,
-        step=0.01,
-        value=0.01,
-    )
+    investment_action = "new"
+    selected_contract_id = None
 
-    booking_date = st.date_input(
-        "Buchungsdatum",
-        format="DD.MM.YYYY",
-    )
+    if selected_product and selected_wallet:
+        show_summary_card(
+            "📋 Investmentübersicht",
+            [
+                ("Produkt", selected_product["name"]),
+                ("Plattform", selected_product["platform"]),
+                ("Partner", selected_product["partner"]),
+                ("Quellwallet", selected_wallet["name"]),
+                ("Asset", selected_wallet["asset"]),
+            ],
+        )
 
-    note = st.text_area(
-        "Bemerkung",
-        value="",
-        placeholder="Optional",
-    )
+        active_contracts = list_active_contracts(
+            product_id=selected_product["id"],
+            asset_id=selected_wallet["asset_id"],
+        )
 
-    button_col1, button_col2, _ = st.columns([3, 2, 5])
+        show_section("💼 Investment")
 
-    with button_col1:
-        submitted = st.form_submit_button("💾 Investition speichern")
+        if active_contracts:
+            investment_action_label = st.radio(
+                "Was möchtest du tun?",
+                [
+                    "Neues Investment anlegen",
+                    "Bestehendes Investment erhöhen",
+                ],
+                horizontal=True,
+                key=f"invest_action_{token}",
+            )
 
-    with button_col2:
-        cancelled = st.form_submit_button("❌ Abbrechen")
+            if investment_action_label == "Bestehendes Investment erhöhen":
+                investment_action = "increase"
 
-if cancelled:
-    st.session_state["invest_form_version"] += 1
-    st.rerun()
+                selected_contract = st.selectbox(
+                    "Welches Investment möchtest du erhöhen?",
+                    active_contracts,
+                    index=None if len(active_contracts) > 1 else 0,
+                    placeholder="Investment auswählen",
+                    format_func=lambda contract: (
+                        f'{contract["number"]} · '
+                        f'{contract["product"]} · '
+                        f'{contract["asset"]}'
+                    ),
+                    key=f"invest_contract_{token}",
+                )
 
-if submitted:
-    if selected_from_wallet is None:
-        st.error("⚠️ Bitte eine Quellwallet auswählen.")
-        st.stop()
+                if selected_contract:
+                    selected_contract_id = selected_contract["id"]
+        else:
+            show_info(
+                "Es existiert noch kein aktives Investment für dieses Produkt "
+                "und Asset. Es wird ein neues Investment angelegt."
+            )
 
-    success, message = invest(
-        product_id=selected_product["id"],
-        asset_id=selected_asset["id"],
-        amount=amount,
-        from_wallet_id=selected_from_wallet["id"],
-        booking_date=booking_date,
-        contract_id=selected_contract_id,
-        note=note,
-    )
+        show_section("💼 Buchung")
 
-    if success:
-        st.session_state["invest_saved"] = True
-        st.session_state["invest_form_version"] += 1
-        st.rerun()
-    else:
-        st.error(f"⚠️ {message}")
+        form_key = f"invest_booking_form_{token}"
+
+        with st.form(form_key):
+            amount = st.number_input(
+                "Betrag",
+                min_value=0.01,
+                step=0.01,
+                value=0.01,
+            )
+
+            booking_date = st.date_input(
+                "Buchungsdatum",
+                format="DD.MM.YYYY",
+            )
+
+            note = st.text_area(
+                "Bemerkung",
+                value="",
+                placeholder="Optional",
+            )
+
+            button_col1, button_col2, _ = st.columns([3, 2, 5])
+
+            with button_col1:
+                submitted = st.form_submit_button("💾 Investition speichern")
+
+            with button_col2:
+                cancelled = st.form_submit_button("❌ Abbrechen")
+
+        if cancelled:
+            reset_form()
+            st.rerun()
+
+        if submitted:
+            if investment_action == "increase" and not selected_contract_id:
+                show_error("Bitte ein bestehendes Investment auswählen.")
+            else:
+                success, message = invest(
+                    product_id=selected_product["id"],
+                    from_wallet_id=selected_wallet["id"],
+                    amount=amount,
+                    booking_date=booking_date,
+                    investment_action=investment_action,
+                    contract_id=selected_contract_id,
+                    note=note,
+                )
+
+                if success:
+                    st.session_state["invest_saved"] = True
+                    reset_form()
+                    st.rerun()
+                else:
+                    show_error(message)

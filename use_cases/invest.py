@@ -1,14 +1,14 @@
 from database.database import SessionLocal
-from database.models import Asset, Contract, Product, Wallet, WalletMovement
+from database.models import Contract, Product, Wallet, WalletMovement
 from services.contract_service import create_contract, activate_contract
 
 
 def invest(
     product_id,
-    asset_id,
-    amount,
     from_wallet_id,
+    amount,
     booking_date,
+    investment_action,
     contract_id=None,
     note=None,
 ):
@@ -19,16 +19,14 @@ def invest(
         if not product:
             return False, "Produkt wurde nicht gefunden."
 
-        asset = db.get(Asset, asset_id)
-        if not asset:
-            return False, "Asset wurde nicht gefunden."
-
         from_wallet = db.get(Wallet, from_wallet_id)
         if not from_wallet:
             return False, "Quellwallet wurde nicht gefunden."
 
-        if from_wallet.asset_id != asset_id:
-            return False, "Quellwallet besitzt nicht das gewählte Asset."
+        if from_wallet.wallet_type == "Plattform":
+            return False, "Die Quellwallet darf keine Plattform-Wallet sein."
+
+        asset = from_wallet.asset
 
         platform_wallet = get_or_create_platform_wallet(
             db=db,
@@ -36,33 +34,32 @@ def invest(
             asset=asset,
         )
 
-        if contract_id:
-            contract = db.get(Contract, contract_id)
-
-            if not contract:
-                return False, "Investment wurde nicht gefunden."
-
-            if contract.status != "Aktiv":
-                return False, "Nur aktive Investments können erhöht werden."
-
-            if contract.product_id != product_id:
-                return False, "Investment gehört nicht zum gewählten Produkt."
-
-            if contract.asset_id != asset_id:
-                return False, "Investment besitzt nicht das gewählte Asset."
-
-        else:
+        if investment_action == "new":
             contract = create_contract(
                 db=db,
-                product_id=product_id,
-                asset_id=asset_id,
+                product_id=product.id,
+                asset_id=asset.id,
                 note=note,
             )
+
+        elif investment_action == "increase":
+            contract = get_existing_contract(
+                db=db,
+                contract_id=contract_id,
+                product_id=product.id,
+                asset_id=asset.id,
+            )
+
+            if isinstance(contract, tuple):
+                return contract
+
+        else:
+            return False, "Ungültige Investment-Aktion."
 
         movement = WalletMovement(
             from_wallet_id=from_wallet.id,
             to_wallet_id=platform_wallet.id,
-            asset_id=asset_id,
+            asset_id=asset.id,
             contract_id=contract.id,
             date=booking_date,
             movement_type="Investition",
@@ -86,6 +83,27 @@ def invest(
 
     finally:
         db.close()
+
+
+def get_existing_contract(db, contract_id, product_id, asset_id):
+    if not contract_id:
+        return False, "Bitte wähle ein bestehendes Investment aus."
+
+    contract = db.get(Contract, contract_id)
+
+    if not contract:
+        return False, "Investment wurde nicht gefunden."
+
+    if contract.status != "Aktiv":
+        return False, "Nur aktive Investments können erhöht werden."
+
+    if contract.product_id != product_id:
+        return False, "Investment gehört nicht zum gewählten Produkt."
+
+    if contract.asset_id != asset_id:
+        return False, "Investment besitzt nicht das Asset der Quellwallet."
+
+    return contract
 
 
 def get_or_create_platform_wallet(db, product, asset):
