@@ -186,62 +186,62 @@ with st.form(form_key):
     else:
         active = True
 
-    button_col1, button_col2, _ = st.columns([3, 2, 5])
+        button_col1, button_col2, _ = st.columns([3, 2, 5])
 
-with button_col1:
-    submitted = st.form_submit_button(
-        "💾 Änderungen speichern" if edit_mode else "💾 Produkt speichern"
-    )
+    with button_col1:
+        submitted = st.form_submit_button(
+            "💾 Änderungen speichern" if edit_mode else "💾 Produkt speichern"
+        )
 
-with button_col2:
-    cancelled = st.form_submit_button("❌ Abbrechen")
+    with button_col2:
+        cancelled = st.form_submit_button("❌ Abbrechen")
 
 if cancelled:
     cancel_edit()
     reset_form()
     st.rerun()
 
-    if submitted:
-        platform_name = platform_name or ""
-        partner_name = partner_name or ""
+if submitted:
+    platform_name = platform_name or ""
+    partner_name = partner_name or ""
 
-        if not name.strip():
-            st.error("⚠️ Bitte gib einen Namen ein.")
-        elif not platform_name.strip():
-            st.error("⚠️ Bitte gib eine Plattform ein.")
-        elif not yield_parameter.strip():
-            st.error("⚠️ Bitte beschreibe, wie die Erträge entstehen.")
-        elif not termination_parameter.strip():
-            st.error("⚠️ Bitte beschreibe, wie das Investment endet.")
+    if not name.strip():
+        st.error("⚠️ Bitte gib einen Namen ein.")
+    elif not platform_name.strip():
+        st.error("⚠️ Bitte gib eine Plattform ein.")
+    elif not yield_parameter.strip():
+        st.error("⚠️ Bitte beschreibe, wie die Erträge entstehen.")
+    elif not termination_parameter.strip():
+        st.error("⚠️ Bitte beschreibe, wie das Investment endet.")
+    else:
+        if edit_mode:
+            success, message = update_product(
+                product_id=product["id"],
+                name=name,
+                platform_name=platform_name,
+                partner_name=partner_name,
+                yield_parameter=yield_parameter,
+                termination_parameter=termination_parameter,
+                description=description,
+                active=active,
+            )
         else:
-            if edit_mode:
-                success, message = update_product(
-                    product_id=product["id"],
-                    name=name,
-                    platform_name=platform_name,
-                    partner_name=partner_name,
-                    yield_parameter=yield_parameter,
-                    termination_parameter=termination_parameter,
-                    description=description,
-                    active=active,
-                )
-            else:
-                success, message = create_product(
-                    name=name,
-                    platform_name=platform_name,
-                    partner_name=partner_name,
-                    yield_parameter=yield_parameter,
-                    termination_parameter=termination_parameter,
-                    description=description,
-                )
+            success, message = create_product(
+                name=name,
+                platform_name=platform_name,
+                partner_name=partner_name,
+                yield_parameter=yield_parameter,
+                termination_parameter=termination_parameter,
+                description=description,
+            )
 
-            if success:
-                st.session_state.product_message = message
-                cancel_edit()
-                reset_form()
-                st.rerun()
-            else:
-                st.error(f"⚠️ {message}")
+        if success:
+            st.session_state.product_message = message
+            cancel_edit()
+            reset_form()
+            st.rerun()
+        else:
+            st.error(f"⚠️ {message}")
 
 
 st.divider()

@@ -336,6 +336,26 @@ Alle Veränderungen eines Investments erfolgen durch neue Buchungen.
 Dadurch entsteht eine vollständige und nachvollziehbare Historie.
 
 ---
+## 2.20 Investmentname
+
+Entscheidung
+
+Ein Investment besitzt keinen eigenen Namen.
+
+Für den Benutzer wird ein Investment eindeutig durch die Kombination aus
+
+Plattform
+Produkt
+Partner
+Asset
+
+identifiziert.
+
+Interne technische Identifikatoren (z. B. Contractnummer) werden in der Benutzeroberfläche nicht angezeigt.
+
+Begründung
+
+Der Benutzer legt ein Investment genau über diese vier Informationen an und erkennt es später auch daran wieder. Die Oberfläche verwendet deshalb ausschließlich fachliche Identifikatoren.
 
 
 # 3. Zusammenfassung

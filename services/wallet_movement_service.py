@@ -16,31 +16,22 @@ def create_wallet_movement(
     closes_contract=False,
     note=None,
 ):
+    movement = WalletMovement(
+        from_wallet_id=from_wallet_id,
+        to_wallet_id=to_wallet_id,
+        asset_id=asset_id,
+        contract_id=contract_id,
+        date=date,
+        movement_type=movement_type,
+        amount=amount,
+        closes_contract=closes_contract,
+        note=note,
+    )
 
-    try:
-        movement = WalletMovement(
-            from_wallet_id=from_wallet_id,
-            to_wallet_id=to_wallet_id,
-            asset_id=asset_id,
-            contract_id=contract_id,
-            date=date,
-            movement_type=movement_type,
-            amount=amount,
-            closes_contract=closes_contract,
-            note=note,
-        )
+    db.add(movement)
+    db.flush()
 
-        db.add(movement)
-        db.commit()
-
-        return True, movement.id
-
-    except Exception as error:
-        db.rollback()
-        return False, str(error)
-
-    finally:
-        db.close()
+    return movement
 
 
 def get_wallet_movement(movement_id):
@@ -62,21 +53,7 @@ def get_wallet_movement(movement_id):
         db.close()
         return None
 
-    result = {
-        "id": movement.id,
-        "from_wallet_id": movement.from_wallet_id,
-        "from_wallet": movement.from_wallet.name,
-        "to_wallet_id": movement.to_wallet_id,
-        "to_wallet": movement.to_wallet.name,
-        "asset_id": movement.asset_id,
-        "asset": movement.asset.symbol,
-        "contract_id": movement.contract_id,
-        "date": movement.date,
-        "movement_type": movement.movement_type,
-        "amount": movement.amount,
-        "closes_contract": movement.closes_contract,
-        "note": movement.note or "",
-    }
+    result = _movement_to_dict(movement)
 
     db.close()
 
@@ -97,35 +74,64 @@ def list_wallet_movements(contract_id=None):
     )
 
     if contract_id is not None:
-        query = query.filter(WalletMovement.contract_id == contract_id)
+        query = query.filter(
+            WalletMovement.contract_id == contract_id
+        )
 
     movements = (
         query
-        .order_by(WalletMovement.date, WalletMovement.id)
+        .order_by(
+            WalletMovement.date,
+            WalletMovement.id,
+        )
         .all()
     )
 
-    result = []
-
-    for movement in movements:
-        result.append(
-            {
-                "id": movement.id,
-                "from_wallet_id": movement.from_wallet_id,
-                "from_wallet": movement.from_wallet.name,
-                "to_wallet_id": movement.to_wallet_id,
-                "to_wallet": movement.to_wallet.name,
-                "asset_id": movement.asset_id,
-                "asset": movement.asset.symbol,
-                "contract_id": movement.contract_id,
-                "date": movement.date,
-                "movement_type": movement.movement_type,
-                "amount": movement.amount,
-                "closes_contract": movement.closes_contract,
-                "note": movement.note or "",
-            }
-        )
+    result = [
+        _movement_to_dict(movement)
+        for movement in movements
+    ]
 
     db.close()
 
     return result
+
+
+def _movement_to_dict(movement):
+    return {
+        "id": movement.id,
+        "from_wallet_id": movement.from_wallet_id,
+        "from_wallet": (
+            movement.from_wallet.name
+            if movement.from_wallet
+            else ""
+        ),
+        "from_wallet_type": (
+            movement.from_wallet.wallet_type
+            if movement.from_wallet
+            else ""
+        ),
+        "to_wallet_id": movement.to_wallet_id,
+        "to_wallet": (
+            movement.to_wallet.name
+            if movement.to_wallet
+            else ""
+        ),
+        "to_wallet_type": (
+            movement.to_wallet.wallet_type
+            if movement.to_wallet
+            else ""
+        ),
+        "asset_id": movement.asset_id,
+        "asset": (
+            movement.asset.symbol
+            if movement.asset
+            else ""
+        ),
+        "contract_id": movement.contract_id,
+        "date": movement.date,
+        "movement_type": movement.movement_type,
+        "amount": movement.amount,
+        "closes_contract": movement.closes_contract,
+        "note": movement.note or "",
+    }

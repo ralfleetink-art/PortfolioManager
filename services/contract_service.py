@@ -1,28 +1,48 @@
+from sqlalchemy import distinct
 from sqlalchemy.orm import joinedload
 
 from database.database import SessionLocal
-from database.models import Contract
+from database.models import Asset, Contract, Platform, Product
 
 
-def list_contracts():
+# -----------------------------------------------------------------------------
+# Abfragen
+# -----------------------------------------------------------------------------
+
+def list_contracts(status="Aktiv", platform=None, asset=None):
     db = SessionLocal()
 
-    contracts = (
+    query = (
         db.query(Contract)
+        .join(Contract.product)
+        .join(Contract.asset)
         .options(
-            joinedload(Contract.product),
+            joinedload(Contract.product).joinedload(Product.platform),
+            joinedload(Contract.product).joinedload(Product.partner),
             joinedload(Contract.asset),
         )
-        .order_by(Contract.id.desc())
+    )
+
+    if status != "Alle":
+        query = query.filter(Contract.status == status)
+
+    if platform and platform != "Alle":
+        query = query.join(Product.platform)
+        query = query.filter(Platform.name == platform)
+
+    if asset and asset != "Alle":
+        query = query.filter(Asset.symbol == asset)
+
+    contracts = (
+        query
+        .order_by(Contract.start_date.desc(), Contract.id.desc())
         .all()
     )
 
-    result = []
-
-    for contract in contracts:
-        result.append(_contract_to_dict(contract))
+    result = [_contract_to_dict(contract) for contract in contracts]
 
     db.close()
+
     return result
 
 
@@ -32,7 +52,8 @@ def list_active_contracts(product_id=None, asset_id=None):
     query = (
         db.query(Contract)
         .options(
-            joinedload(Contract.product),
+            joinedload(Contract.product).joinedload(Product.platform),
+            joinedload(Contract.product).joinedload(Product.partner),
             joinedload(Contract.asset),
         )
         .filter(Contract.status == "Aktiv")
@@ -44,14 +65,16 @@ def list_active_contracts(product_id=None, asset_id=None):
     if asset_id:
         query = query.filter(Contract.asset_id == asset_id)
 
-    contracts = query.order_by(Contract.start_date.desc()).all()
+    contracts = (
+        query
+        .order_by(Contract.start_date.desc())
+        .all()
+    )
 
-    result = []
-
-    for contract in contracts:
-        result.append(_contract_to_dict(contract))
+    result = [_contract_to_dict(contract) for contract in contracts]
 
     db.close()
+
     return result
 
 
@@ -61,7 +84,8 @@ def get_contract(contract_id):
     contract = (
         db.query(Contract)
         .options(
-            joinedload(Contract.product),
+            joinedload(Contract.product).joinedload(Product.platform),
+            joinedload(Contract.product).joinedload(Product.partner),
             joinedload(Contract.asset),
         )
         .filter(Contract.id == contract_id)
@@ -75,8 +99,39 @@ def get_contract(contract_id):
     result = _contract_to_dict(contract)
 
     db.close()
+
     return result
 
+
+def get_contract_filters():
+    db = SessionLocal()
+
+    platforms = (
+        db.query(distinct(Platform.name))
+        .join(Product, Product.platform_id == Platform.id)
+        .join(Contract, Contract.product_id == Product.id)
+        .order_by(Platform.name)
+        .all()
+    )
+
+    assets = (
+        db.query(distinct(Asset.symbol))
+        .join(Contract, Contract.asset_id == Asset.id)
+        .order_by(Asset.symbol)
+        .all()
+    )
+
+    db.close()
+
+    return {
+        "platforms": [row[0] for row in platforms if row[0]],
+        "assets": [row[0] for row in assets if row[0]],
+    }
+
+
+# -----------------------------------------------------------------------------
+# Geschäftsoperationen
+# -----------------------------------------------------------------------------
 
 def get_next_contract_number(db):
     last_contract = (
@@ -114,12 +169,26 @@ def activate_contract(db, contract, start_date):
     return contract
 
 
+# -----------------------------------------------------------------------------
+# Hilfsfunktionen
+# -----------------------------------------------------------------------------
+
 def _contract_to_dict(contract):
     return {
         "id": contract.id,
         "number": contract.number,
         "product_id": contract.product_id,
         "product": contract.product.name if contract.product else "",
+        "platform": (
+            contract.product.platform.name
+            if contract.product and contract.product.platform
+            else ""
+        ),
+        "partner": (
+            contract.product.partner.name
+            if contract.product and contract.product.partner
+            else ""
+        ),
         "asset_id": contract.asset_id,
         "asset": contract.asset.symbol if contract.asset else "",
         "start_date": contract.start_date,
