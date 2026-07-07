@@ -2,14 +2,21 @@ import streamlit as st
 
 
 def show_investment_filters(filters):
-    st.markdown("#### 🔍 Filter")
+    st.markdown("###### 🔍 Filter")
+
+    status_options = [
+        f'Alle ({filters["status"]["Alle"]})',
+        f'Aktiv ({filters["status"]["Aktiv"]})',
+        f'Beendet ({filters["status"]["Beendet"]})',
+    ]
 
     col1, col2, col3 = st.columns(3)
 
     with col1:
-        status = st.selectbox(
+        selected_status = st.selectbox(
             "Status",
-            options=["Aktiv", "Alle", "Beendet"],
+            options=status_options,
+            index=1,
             key="investment_filter_status",
         )
 
@@ -28,7 +35,7 @@ def show_investment_filters(filters):
         )
 
     return {
-        "status": status,
+        "status": selected_status.split(" (")[0],
         "platform": platform,
         "asset": asset,
     }

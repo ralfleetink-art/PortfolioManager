@@ -357,6 +357,10 @@ Begründung
 
 Der Benutzer legt ein Investment genau über diese vier Informationen an und erkennt es später auch daran wieder. Die Oberfläche verwendet deshalb ausschließlich fachliche Identifikatoren.
 
+## 2.20 Reinvestition
+
+Ein Reinvestment kann ausschließlich auf die Plattform-Wallet erfolgen, aus der die Auszahlung des Investments stammt.
+
 
 # 3. Zusammenfassung
 

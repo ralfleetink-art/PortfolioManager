@@ -121,11 +121,30 @@ def get_contract_filters():
         .all()
     )
 
+    active_count = (
+        db.query(Contract)
+        .filter(Contract.status == "Aktiv")
+        .count()
+    )
+
+    ended_count = (
+        db.query(Contract)
+        .filter(Contract.status == "Beendet")
+        .count()
+    )
+
+    total_count = active_count + ended_count
+
     db.close()
 
     return {
         "platforms": [row[0] for row in platforms if row[0]],
         "assets": [row[0] for row in assets if row[0]],
+        "status": {
+            "Alle": total_count,
+            "Aktiv": active_count,
+            "Beendet": ended_count,
+        },
     }
 
 

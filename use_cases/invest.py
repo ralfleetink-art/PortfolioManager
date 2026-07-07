@@ -62,7 +62,7 @@ def invest(
             asset_id=asset.id,
             contract_id=contract.id,
             date=booking_date,
-            movement_type="Investition",
+            movement_type="Einzahlung",
             amount=amount,
             closes_contract=False,
             note=note,

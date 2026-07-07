@@ -43,7 +43,7 @@ elif not wallets:
     show_info("Es ist noch keine aktive Quellwallet vorhanden.")
 
 else:
-    show_section("📦 Auswahl")
+    show_section("Auswahl")
 
     selected_product = st.selectbox(
         "In welches Produkt möchtest du investieren?",
