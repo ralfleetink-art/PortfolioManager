@@ -34,6 +34,47 @@ def create_wallet_movement(
     return movement
 
 
+def update_wallet_movement(
+    db,
+    movement,
+    from_wallet_id,
+    to_wallet_id,
+    asset_id,
+    contract_id,
+    date,
+    movement_type,
+    amount,
+    closes_contract=False,
+    note=None,
+):
+    movement.from_wallet_id = from_wallet_id
+    movement.to_wallet_id = to_wallet_id
+    movement.asset_id = asset_id
+    movement.contract_id = contract_id
+    movement.date = date
+    movement.movement_type = movement_type
+    movement.amount = amount
+    movement.closes_contract = closes_contract
+    movement.note = note
+
+    db.flush()
+
+    return movement
+
+
+def delete_wallet_movement(db, movement):
+    db.delete(movement)
+    db.flush()
+
+
+def get_wallet_movement_entity(db, movement_id):
+    return (
+        db.query(WalletMovement)
+        .filter(WalletMovement.id == movement_id)
+        .first()
+    )
+
+
 def get_wallet_movement(movement_id):
     db = SessionLocal()
 
@@ -74,9 +115,7 @@ def list_wallet_movements(contract_id=None):
     )
 
     if contract_id is not None:
-        query = query.filter(
-            WalletMovement.contract_id == contract_id
-        )
+        query = query.filter(WalletMovement.contract_id == contract_id)
 
     movements = (
         query
@@ -87,10 +126,32 @@ def list_wallet_movements(contract_id=None):
         .all()
     )
 
-    result = [
-        _movement_to_dict(movement)
-        for movement in movements
-    ]
+    result = [_movement_to_dict(movement) for movement in movements]
+
+    db.close()
+
+    return result
+
+
+def list_wallet_transfers():
+    db = SessionLocal()
+
+    movements = (
+        db.query(WalletMovement)
+        .options(
+            joinedload(WalletMovement.from_wallet),
+            joinedload(WalletMovement.to_wallet),
+            joinedload(WalletMovement.asset),
+        )
+        .filter(WalletMovement.movement_type == "Transfer")
+        .order_by(
+            WalletMovement.date.desc(),
+            WalletMovement.id.desc(),
+        )
+        .all()
+    )
+
+    result = [_movement_to_dict(movement) for movement in movements]
 
     db.close()
 
